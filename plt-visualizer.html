@@ -1,0 +1,2001 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Visualizador Animado de Percurso .PLT</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.1/fabric.min.js"></script>
+  <style>
+    :root {
+      --bg: #1a1a1a;
+      --panel: #111111;
+      --panel-border: rgba(255, 255, 255, 0.08);
+      --text: #f2f2f2;
+      --muted: #a9a9a9;
+      --accent: #00ffcc;
+      --accent-hover: #35ffda;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .topbar {
+      width: 100%;
+      min-height: 84px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 14px 16px 10px;
+      flex-shrink: 0;
+    }
+
+    .file-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 220px;
+      min-height: 44px;
+      padding: 0 20px;
+      border: 1px solid rgba(0, 255, 204, 0.35);
+      border-radius: 999px;
+      background: rgba(0, 255, 204, 0.12);
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      cursor: pointer;
+      user-select: none;
+      transition: transform 160ms ease, border-color 160ms ease, background 160ms ease, box-shadow 160ms ease;
+      box-shadow: 0 0 22px rgba(0, 255, 204, 0.08);
+    }
+
+    .file-button:hover {
+      transform: translateY(-1px);
+      border-color: rgba(0, 255, 204, 0.75);
+      background: rgba(0, 255, 204, 0.18);
+      box-shadow: 0 0 30px rgba(0, 255, 204, 0.14);
+    }
+
+    .file-button:active {
+      transform: translateY(0);
+    }
+
+    #fileInput {
+      display: none;
+    }
+
+    .top-controls-panel {
+      width: min(80vw, 1120px);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 10px 14px;
+      padding: 8px 10px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.035);
+      backdrop-filter: blur(10px);
+    }
+
+    .controls-footer {
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 12px 16px 16px;
+      flex-shrink: 0;
+    }
+
+    .slider-controls-panel {
+      width: min(80vw, 1120px);
+      display: grid;
+      grid-template-columns: minmax(220px, 320px) minmax(280px, 1fr);
+      align-items: center;
+      gap: 14px;
+      padding: 10px 12px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.035);
+      backdrop-filter: blur(10px);
+    }
+
+    .transport-controls,
+    .speed-controls,
+    .unit-controls,
+    .progress-controls,
+    .view-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .progress-controls {
+      flex: 1;
+    }
+
+    .view-controls {
+      justify-content: flex-end;
+      white-space: nowrap;
+    }
+
+    .control-label {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .small-button {
+      min-height: 32px;
+      padding: 0 12px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.055);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: border-color 160ms ease, background 160ms ease, transform 160ms ease, opacity 160ms ease;
+    }
+
+    .small-button:hover:not(:disabled) {
+      transform: translateY(-1px);
+      border-color: rgba(0, 255, 204, 0.45);
+      background: rgba(0, 255, 204, 0.10);
+    }
+
+    .small-button:disabled {
+      cursor: not-allowed;
+      opacity: 0.38;
+    }
+
+    .range-control {
+      width: 100%;
+      height: 6px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .range-control:disabled {
+      cursor: not-allowed;
+      opacity: 0.42;
+    }
+
+    .select-control {
+      min-height: 32px;
+      width: 92px;
+      padding: 0 10px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.055);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 800;
+      outline: none;
+      cursor: pointer;
+      accent-color: var(--accent);
+    }
+
+    .select-control:focus {
+      border-color: rgba(0, 255, 204, 0.65);
+      box-shadow: 0 0 0 3px rgba(0, 255, 204, 0.10);
+    }
+
+    .select-control option {
+      background: #1a1a1a;
+      color: var(--text);
+    }
+
+    #speedRange {
+      max-width: 130px;
+    }
+
+    #progressRange {
+      flex: 1;
+      min-width: 160px;
+    }
+
+    .value-badge {
+      min-width: 54px;
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 800;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    #status {
+      max-width: 80vw;
+      min-height: 18px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.4;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .canvas-shell {
+      width: 80vw;
+      flex: 1 1 auto;
+      min-height: 260px;
+      position: relative;
+      flex-shrink: 1;
+      overflow: hidden;
+      border: 1px solid var(--panel-border);
+      border-radius: 18px;
+      background:
+        radial-gradient(circle at 50% 50%, rgba(0, 255, 204, 0.035), transparent 42%),
+        var(--panel);
+      box-shadow:
+        0 28px 80px rgba(0, 0, 0, 0.42),
+        inset 0 0 0 1px rgba(255, 255, 255, 0.025);
+      transition: border-color 220ms ease, box-shadow 220ms ease;
+    }
+
+    .canvas-shell::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      border-radius: inherit;
+      opacity: 0;
+      box-shadow:
+        inset 0 0 0 2px rgba(0, 255, 204, 0.86),
+        inset 0 0 24px rgba(0, 255, 204, 0.24),
+        0 0 28px rgba(0, 255, 204, 0.42),
+        0 0 72px rgba(0, 255, 204, 0.20);
+      transition: opacity 240ms ease;
+    }
+
+    .canvas-shell.is-complete {
+      border-color: rgba(0, 255, 204, 0.80);
+      box-shadow:
+        0 28px 80px rgba(0, 0, 0, 0.42),
+        0 0 34px rgba(0, 255, 204, 0.28),
+        inset 0 0 0 1px rgba(0, 255, 204, 0.48);
+    }
+
+    .canvas-shell.is-complete::after {
+      opacity: 1;
+      animation: completionGlowPulse 1.25s ease-in-out infinite alternate;
+    }
+
+    @keyframes completionGlowPulse {
+      from {
+        box-shadow:
+          inset 0 0 0 2px rgba(0, 255, 204, 0.70),
+          inset 0 0 18px rgba(0, 255, 204, 0.18),
+          0 0 22px rgba(0, 255, 204, 0.28),
+          0 0 58px rgba(0, 255, 204, 0.14);
+      }
+
+      to {
+        box-shadow:
+          inset 0 0 0 2px rgba(0, 255, 204, 1),
+          inset 0 0 34px rgba(0, 255, 204, 0.32),
+          0 0 38px rgba(0, 255, 204, 0.52),
+          0 0 96px rgba(0, 255, 204, 0.26);
+      }
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    .canvas-shell.is-panning canvas {
+      cursor: grabbing;
+    }
+
+    .canvas-shell .canvas-container {
+      width: 100% !important;
+      height: 100% !important;
+    }
+
+    .ruler-overlay-canvas {
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      border-radius: inherit;
+    }
+
+    @media (max-width: 900px) {
+      .controls-footer {
+        padding: 10px 16px 12px;
+      }
+
+      .top-controls-panel,
+      .slider-controls-panel {
+        width: 92vw;
+      }
+
+      .slider-controls-panel {
+        grid-template-columns: 1fr;
+        gap: 10px;
+      }
+
+      .transport-controls,
+      .speed-controls,
+      .unit-controls,
+      .progress-controls,
+      .view-controls {
+        width: 100%;
+      }
+
+      #speedRange {
+        max-width: none;
+        flex: 1;
+      }
+
+      .select-control {
+        width: 110px;
+      }
+    }
+
+    @media (max-width: 760px) {
+      .topbar {
+        min-height: 128px;
+      }
+
+      .canvas-shell {
+        width: 92vw;
+        min-height: 220px;
+      }
+
+      #status {
+        max-width: 92vw;
+        white-space: normal;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <label class="file-button" for="fileInput">Carregar Arquivo .plt</label>
+    <input id="fileInput" type="file" accept=".plt,text/plain" />
+
+    <div id="status">Aguardando arquivo .plt... Use a roda do mouse para dar zoom, arraste o canvas para mover a visão e escolha a unidade da régua.</div>
+
+    <section class="top-controls-panel" aria-label="Botões e opções da animação">
+      <div class="transport-controls">
+        <button id="playPauseButton" class="small-button" type="button" disabled>Continuar</button>
+        <button id="restartButton" class="small-button" type="button" disabled>Reiniciar</button>
+      </div>
+
+      <div class="unit-controls">
+        <span class="control-label">Unidade</span>
+        <select id="unitSelect" class="select-control" aria-label="Unidade de medida das réguas X e Y">
+          <option value="mm" selected>mm</option>
+          <option value="cm">cm</option>
+          <option value="pol">pol</option>
+        </select>
+      </div>
+
+      <div class="view-controls">
+        <span class="control-label">Visão</span>
+        <button id="resetViewButton" class="small-button" type="button" disabled>Centralizar</button>
+        <span id="zoomValue" class="value-badge">100%</span>
+      </div>
+    </section>
+  </header>
+
+  <main id="canvasShell" class="canvas-shell" aria-label="Área de visualização do percurso">
+    <canvas id="routeCanvas"></canvas>
+    <canvas id="rulerOverlayCanvas" class="ruler-overlay-canvas" aria-hidden="true"></canvas>
+  </main>
+
+  <footer class="controls-footer" aria-label="Sliders abaixo do canvas">
+    <section class="slider-controls-panel" aria-label="Sliders da animação">
+      <div class="speed-controls">
+        <span class="control-label">Velocidade</span>
+        <input id="speedRange" class="range-control" type="range" min="0.1" max="2" step="0.1" value="1" aria-label="Velocidade da animação" />
+        <span id="speedValue" class="value-badge">1.00x</span>
+      </div>
+
+      <div class="progress-controls">
+        <span class="control-label">Progresso</span>
+        <input id="progressRange" class="range-control" type="range" min="0" max="1000" step="1" value="0" aria-label="Barra de progresso do percurso" disabled />
+        <span id="progressValue" class="value-badge">0%</span>
+      </div>
+    </section>
+  </footer>
+
+  <script>
+    "use strict";
+
+    (function () {
+      const fileInput = document.getElementById("fileInput");
+      const statusEl = document.getElementById("status");
+      const canvasShell = document.getElementById("canvasShell");
+      const rulerOverlayCanvas = document.getElementById("rulerOverlayCanvas");
+      const playPauseButton = document.getElementById("playPauseButton");
+      const restartButton = document.getElementById("restartButton");
+      const speedRange = document.getElementById("speedRange");
+      const speedValue = document.getElementById("speedValue");
+      const unitSelect = document.getElementById("unitSelect");
+      const progressRange = document.getElementById("progressRange");
+      const progressValue = document.getElementById("progressValue");
+      const resetViewButton = document.getElementById("resetViewButton");
+      const zoomValue = document.getElementById("zoomValue");
+
+      const COLORS = {
+        canvasBackground: "#111111",
+        guide: "rgba(220, 230, 235, 0.30)",
+        progress: "#00ffcc",
+        text: "rgba(255, 255, 255, 0.58)",
+        rulerBackground: "rgba(18, 18, 18, 0.86)",
+        rulerBorder: "rgba(255, 255, 255, 0.14)",
+        rulerText: "rgba(245, 245, 245, 0.72)",
+        rulerTick: "rgba(255, 255, 255, 0.35)",
+        gridMinor: "rgba(255, 255, 255, 0.035)",
+        gridMajor: "rgba(0, 255, 204, 0.075)"
+      };
+
+      const MIN_POINTS_TO_DRAW = 2;
+      const CANVAS_MIN_WIDTH = 320;
+      const CANVAS_MIN_HEIGHT = 240;
+      const EDGE_PADDING_RATIO = 0.10;
+      const MIN_VIEW_ZOOM = 0.35;
+      const MAX_VIEW_ZOOM = 16;
+      const WHEEL_ZOOM_SENSITIVITY = 0.999;
+      const RULER_TOP_SIZE = 30;
+      const RULER_LEFT_SIZE = 58;
+      const RULER_TARGET_TICK_SPACING = 86;
+      const RULER_MINOR_DIVISIONS = 5;
+      const AXIS_UNITS = {
+        mm: {
+          label: "mm",
+          sourceUnitsPerUnit: 40
+        },
+        cm: {
+          label: "cm",
+          sourceUnitsPerUnit: 400
+        },
+        pol: {
+          label: "pol",
+          sourceUnitsPerUnit: 1016
+        }
+      };
+
+
+      const RouteLine = fabric.util.createClass(fabric.Object, {
+        type: "route-line",
+
+        initialize: function (points, options) {
+          const safeOptions = options || {};
+
+          this.callSuper("initialize", Object.assign({
+            originX: "center",
+            originY: "center",
+            selectable: false,
+            evented: false,
+            objectCaching: false,
+            noScaleCache: true,
+            hasControls: false,
+            hasBorders: false,
+            hoverCursor: "grab",
+            moveCursor: "grabbing"
+          }, safeOptions));
+
+          this.points = clonePointArray(points);
+          this.resizeToCanvas(safeOptions.canvasWidth || 1, safeOptions.canvasHeight || 1);
+        },
+
+        resizeToCanvas: function (width, height) {
+          this.set({
+            left: width / 2,
+            top: height / 2,
+            width: width,
+            height: height
+          });
+
+          this.setCoords();
+          this.dirty = true;
+        },
+
+        setRoutePoints: function (points) {
+          this.points = clonePointArray(points);
+          this.dirty = true;
+        },
+
+        _render: function (ctx) {
+          if (!this.points || this.points.length < 2) {
+            return;
+          }
+
+          const offsetX = this.width / 2;
+          const offsetY = this.height / 2;
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(this.points[0].x - offsetX, this.points[0].y - offsetY);
+
+          for (let i = 1; i < this.points.length; i += 1) {
+            ctx.lineTo(this.points[i].x - offsetX, this.points[i].y - offsetY);
+          }
+
+          ctx.lineWidth = this.strokeWidth || 1;
+          ctx.strokeStyle = this.stroke || "#ffffff";
+          ctx.lineCap = this.strokeLineCap || "round";
+          ctx.lineJoin = this.strokeLineJoin || "round";
+          ctx.stroke();
+          ctx.restore();
+        }
+      });
+
+      let canvas = null;
+      let rawSegments = [];
+      let projectedSegments = [];
+      let routeMetrics = [];
+      let totalRouteLength = 0;
+
+      let marker = null;
+      let currentProgressLine = null;
+      let currentProgressMetricIndex = -1;
+      let completedMetricIndex = -1;
+      let completedProgressLines = [];
+      let animationFrameId = null;
+      let baseAnimationDurationMs = 12000;
+      let animationDistance = 0;
+      let lastAnimationTimestamp = 0;
+      let speedMultiplier = 1;
+      let isAnimationPlaying = false;
+      let isUserScrubbing = false;
+      let isViewportDragging = false;
+      let lastViewportDragPoint = null;
+      let projectionInfo = null;
+      let activeParseMode = "canvas";
+      let selectedAxisUnit = "mm";
+
+      init();
+
+      function init() {
+        canvas = new fabric.Canvas("routeCanvas", {
+          selection: false,
+          renderOnAddRemove: false,
+          backgroundColor: COLORS.canvasBackground,
+          enableRetinaScaling: true,
+          preserveObjectStacking: true
+        });
+
+        canvas.defaultCursor = "grab";
+        canvas.hoverCursor = "grab";
+        canvas.moveCursor = "grabbing";
+
+        resizeCanvasToContainer();
+        attachViewportInteractionHandlers();
+        drawEmptyState();
+        setControlsEnabled(false);
+        setSpeed(1);
+        updateProgressUI(0);
+        drawRulerOverlay();
+
+        fileInput.addEventListener("change", handleFileInputChange);
+        playPauseButton.addEventListener("click", togglePlayPause);
+        restartButton.addEventListener("click", restartAnimation);
+        speedRange.addEventListener("input", handleSpeedRangeInput);
+        unitSelect.addEventListener("change", handleUnitSelectChange);
+        progressRange.addEventListener("input", handleProgressInput);
+        progressRange.addEventListener("pointerdown", function () {
+          isUserScrubbing = true;
+        });
+        progressRange.addEventListener("pointerup", function () {
+          isUserScrubbing = false;
+          lastAnimationTimestamp = performance.now();
+        });
+        progressRange.addEventListener("change", function () {
+          isUserScrubbing = false;
+          lastAnimationTimestamp = performance.now();
+        });
+        resetViewButton.addEventListener("click", function () {
+          resetViewportTransform(true);
+        });
+        window.addEventListener("resize", debounce(handleResize, 120));
+      }
+
+      function handleSpeedRangeInput() {
+        setSpeed(Number(speedRange.value));
+      }
+
+      function handleUnitSelectChange() {
+        setAxisUnit(unitSelect.value);
+      }
+
+      function setAxisUnit(value) {
+        selectedAxisUnit = Object.prototype.hasOwnProperty.call(AXIS_UNITS, value) ? value : "mm";
+        unitSelect.value = selectedAxisUnit;
+        drawRulerOverlay();
+      }
+
+      function handleProgressInput() {
+        if (totalRouteLength <= 0) {
+          updateProgressUI(0);
+          return;
+        }
+
+        const normalizedProgress = Number(progressRange.value) / Number(progressRange.max);
+        animationDistance = totalRouteLength * clamp(normalizedProgress, 0, 1);
+        redrawProgressLayersAtDistance(animationDistance);
+        lastAnimationTimestamp = performance.now();
+      }
+
+      function togglePlayPause() {
+        if (totalRouteLength <= 0) {
+          return;
+        }
+
+        if (isAnimationPlaying) {
+          pauseAnimation();
+          return;
+        }
+
+        if (animationDistance >= totalRouteLength) {
+          animationDistance = 0;
+          redrawProgressLayersAtDistance(animationDistance);
+        }
+
+        startAnimation();
+      }
+
+      function restartAnimation() {
+        if (totalRouteLength <= 0) {
+          return;
+        }
+
+        animationDistance = 0;
+        redrawProgressLayersAtDistance(animationDistance);
+        startAnimation();
+      }
+
+      function setSpeed(value) {
+        speedMultiplier = clamp(Number(value) || 1, 0.1, 2);
+        speedRange.value = String(speedMultiplier);
+        speedValue.textContent = `${speedMultiplier.toFixed(2)}x`;
+      }
+
+      function setControlsEnabled(isEnabled) {
+        playPauseButton.disabled = !isEnabled;
+        restartButton.disabled = !isEnabled;
+        progressRange.disabled = !isEnabled;
+        resetViewButton.disabled = !isEnabled;
+      }
+
+      function updateProgressUI(normalizedProgress) {
+        const safeProgress = clamp(Number(normalizedProgress) || 0, 0, 1);
+        progressRange.value = String(Math.round(safeProgress * Number(progressRange.max)));
+        progressValue.textContent = `${Math.round(safeProgress * 100)}%`;
+        setCanvasCompletionGlow(safeProgress >= 1);
+      }
+
+      function setCanvasCompletionGlow(isComplete) {
+        canvasShell.classList.toggle("is-complete", Boolean(isComplete));
+      }
+
+      function attachViewportInteractionHandlers() {
+        canvas.on("mouse:wheel", handleCanvasWheelZoom);
+        canvas.on("mouse:down", handleCanvasPanStart);
+        canvas.on("mouse:move", handleCanvasPanMove);
+        canvas.on("mouse:up", handleCanvasPanEnd);
+        canvas.on("mouse:out", handleCanvasPanEnd);
+      }
+
+      function handleCanvasWheelZoom(options) {
+        const event = options.e;
+        const currentZoom = canvas.getZoom();
+        const nextZoom = clamp(
+          currentZoom * Math.pow(WHEEL_ZOOM_SENSITIVITY, event.deltaY),
+          MIN_VIEW_ZOOM,
+          MAX_VIEW_ZOOM
+        );
+
+        const zoomPoint = new fabric.Point(event.offsetX, event.offsetY);
+        canvas.zoomToPoint(zoomPoint, nextZoom);
+        updateZoomUI();
+        applyDynamicLineThickness(false);
+        drawRulerOverlay();
+        canvas.requestRenderAll();
+
+        event.preventDefault();
+        event.stopPropagation();
+      }
+
+      function handleCanvasPanStart(options) {
+        const event = options.e;
+
+        if (event.button !== 0) {
+          return;
+        }
+
+        isViewportDragging = true;
+        lastViewportDragPoint = {
+          x: event.clientX,
+          y: event.clientY
+        };
+        canvasShell.classList.add("is-panning");
+        canvas.defaultCursor = "grabbing";
+        canvas.hoverCursor = "grabbing";
+
+        event.preventDefault();
+      }
+
+      function handleCanvasPanMove(options) {
+        if (!isViewportDragging || !lastViewportDragPoint) {
+          return;
+        }
+
+        const event = options.e;
+        const viewportTransform = canvas.viewportTransform;
+        const deltaX = event.clientX - lastViewportDragPoint.x;
+        const deltaY = event.clientY - lastViewportDragPoint.y;
+
+        viewportTransform[4] += deltaX;
+        viewportTransform[5] += deltaY;
+
+        lastViewportDragPoint = {
+          x: event.clientX,
+          y: event.clientY
+        };
+
+        drawRulerOverlay();
+        canvas.requestRenderAll();
+        event.preventDefault();
+      }
+
+      function handleCanvasPanEnd() {
+        isViewportDragging = false;
+        lastViewportDragPoint = null;
+        canvasShell.classList.remove("is-panning");
+        canvas.defaultCursor = "grab";
+        canvas.hoverCursor = "grab";
+      }
+
+      function resetViewportTransform(shouldRender) {
+        canvas.setViewportTransform([1, 0, 0, 1, 0, 0]);
+        updateZoomUI();
+        applyDynamicLineThickness(false);
+        drawRulerOverlay();
+
+        if (shouldRender) {
+          canvas.requestRenderAll();
+        }
+      }
+
+      function updateZoomUI() {
+        zoomValue.textContent = `${Math.round(canvas.getZoom() * 100)}%`;
+      }
+
+      function handleFileInputChange(event) {
+        const file = event.target.files && event.target.files[0];
+
+        if (!file) {
+          return;
+        }
+
+        const reader = new FileReader();
+
+        reader.onerror = function () {
+          setStatus("Não foi possível ler o arquivo selecionado.", true);
+        };
+
+        reader.onload = function () {
+          try {
+            const text = String(reader.result || "");
+            const parsed = parsePLTText(text);
+            const pointCount = countPoints(parsed.segments);
+
+            if (pointCount < MIN_POINTS_TO_DRAW) {
+              throw new Error("Nenhum percurso válido foi encontrado no arquivo. Esperado: linhas latitude,longitude ou comandos HPGL PU/PD.");
+            }
+
+            rawSegments = parsed.segments;
+            activeParseMode = parsed.mode;
+            rebuildSceneFromRawSegments();
+
+            const modeLabel = parsed.mode === "latlng"
+              ? "latitude/longitude"
+              : "HPGL PU/PD convertido para percurso 2D";
+
+            setStatus(
+              `${file.name} carregado: ${pointCount.toLocaleString("pt-BR")} pontos, ${rawSegments.length.toLocaleString("pt-BR")} segmento(s), modo ${modeLabel}.`
+            );
+          } catch (error) {
+            stopAnimation();
+            projectionInfo = null;
+            activeParseMode = "canvas";
+            clearCanvas();
+            setControlsEnabled(false);
+            drawEmptyState(String(error.message || error));
+            setStatus(String(error.message || error), true);
+          }
+        };
+
+        reader.readAsText(file);
+      }
+
+      function handleResize() {
+        resizeCanvasToContainer();
+
+        if (rawSegments.length > 0) {
+          rebuildSceneFromRawSegments();
+        } else {
+          clearCanvas();
+          setControlsEnabled(false);
+          drawEmptyState();
+        }
+      }
+
+      function resizeCanvasToContainer() {
+        const rect = canvasShell.getBoundingClientRect();
+        const width = Math.max(CANVAS_MIN_WIDTH, Math.floor(rect.width));
+        const height = Math.max(CANVAS_MIN_HEIGHT, Math.floor(rect.height));
+
+        canvas.setWidth(width);
+        canvas.setHeight(height);
+        canvas.calcOffset();
+        resizeRulerOverlayToCanvas();
+        drawRulerOverlay();
+      }
+
+      function parsePLTText(text) {
+        const latLngSegments = parseLatitudeLongitudeLines(text);
+
+        if (countPoints(latLngSegments) >= MIN_POINTS_TO_DRAW) {
+          return {
+            mode: "latlng",
+            segments: latLngSegments
+          };
+        }
+
+        const hpglSegments = parseHPGLPenCommands(text);
+
+        return {
+          mode: "hpgl",
+          segments: hpglSegments
+        };
+      }
+
+      function parseLatitudeLongitudeLines(text) {
+        const lines = text.split(/\r?\n/);
+        const coordinates = [];
+
+        // Formato estrito esperado:
+        // -23.550520, -46.633308, 0, 492, 42125.41, ...
+        // A linha precisa começar com um número de latitude e, em seguida, longitude.
+        const latLngLineRegex = /^\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+))\s*,\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+))(?=\s*,|\s*$)/;
+
+        for (const line of lines) {
+          const match = line.match(latLngLineRegex);
+
+          if (!match) {
+            continue;
+          }
+
+          const lat = Number(match[1]);
+          const lng = Number(match[2]);
+
+          if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+            continue;
+          }
+
+          // Validação geográfica real: evita interpretar coordenadas de plotter como latitude/longitude.
+          if (lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+            continue;
+          }
+
+          coordinates.push({ lat, lng });
+        }
+
+        return coordinates.length >= MIN_POINTS_TO_DRAW ? [coordinates] : [];
+      }
+
+      function parseHPGLPenCommands(text) {
+        const segments = [];
+        const commands = text.split(";");
+        let currentPoint = null;
+        let currentSegment = null;
+
+        for (const rawCommand of commands) {
+          const commandText = rawCommand.trim();
+          const match = commandText.match(/^([A-Za-z]{2})([\s\S]*)$/);
+
+          if (!match) {
+            continue;
+          }
+
+          const command = match[1].toUpperCase();
+          const payload = match[2] || "";
+
+          if (command !== "PU" && command !== "PD") {
+            continue;
+          }
+
+          const numbers = extractNumbers(payload);
+          const points = numbersToCoordinatePairs(numbers);
+
+          if (command === "PU") {
+            if (currentSegment && currentSegment.length >= MIN_POINTS_TO_DRAW) {
+              segments.push(currentSegment);
+            }
+
+            currentSegment = null;
+            currentPoint = points.length > 0 ? points[points.length - 1] : currentPoint;
+            continue;
+          }
+
+          if (command === "PD") {
+            if (points.length === 0) {
+              continue;
+            }
+
+            if (!currentSegment) {
+              currentSegment = [];
+
+              if (currentPoint) {
+                currentSegment.push(currentPoint);
+              }
+            }
+
+            for (const point of points) {
+              currentSegment.push(point);
+              currentPoint = point;
+            }
+          }
+        }
+
+        if (currentSegment && currentSegment.length >= MIN_POINTS_TO_DRAW) {
+          segments.push(currentSegment);
+        }
+
+        return segments;
+      }
+
+      function extractNumbers(text) {
+        const matches = text.match(/[+-]?(?:\d+(?:\.\d*)?|\.\d+)/g);
+
+        if (!matches) {
+          return [];
+        }
+
+        return matches
+          .map(Number)
+          .filter(Number.isFinite);
+      }
+
+      function numbersToCoordinatePairs(numbers) {
+        const points = [];
+
+        for (let i = 0; i + 1 < numbers.length; i += 2) {
+          const x = numbers[i];
+          const y = numbers[i + 1];
+
+          // Para o fallback HPGL, tratamos x como longitude/eixo X e y como latitude/eixo Y.
+          // Isso reutiliza exatamente a mesma projeção 2D usada para latitude/longitude.
+          points.push({ lat: y, lng: x });
+        }
+
+        return points;
+      }
+
+      function rebuildSceneFromRawSegments() {
+        stopAnimation();
+        clearCanvas();
+        resetViewportTransform(false);
+
+        projectedSegments = projectSegmentsToCanvas(rawSegments);
+        routeMetrics = buildRouteMetrics(projectedSegments);
+        totalRouteLength = routeMetrics.length > 0 ? routeMetrics[routeMetrics.length - 1].globalEnd : 0;
+
+        if (routeMetrics.length === 0 || totalRouteLength <= 0) {
+          throw new Error("O percurso tem pontos válidos, mas não possui distância suficiente para animar.");
+        }
+
+        drawGuideRoute(projectedSegments);
+        prepareProgressAnimation();
+        startAnimation();
+      }
+
+      function projectSegmentsToCanvas(segments) {
+        const bounds = getCoordinateBounds(segments);
+        const canvasWidth = canvas.getWidth();
+        const canvasHeight = canvas.getHeight();
+
+        const paddingX = canvasWidth * EDGE_PADDING_RATIO;
+        const paddingY = canvasHeight * EDGE_PADDING_RATIO;
+        const availableWidth = Math.max(1, canvasWidth - paddingX * 2);
+        const availableHeight = Math.max(1, canvasHeight - paddingY * 2);
+
+        const lngRange = Math.max(bounds.maxLng - bounds.minLng, Number.EPSILON);
+        const latRange = Math.max(bounds.maxLat - bounds.minLat, Number.EPSILON);
+        const scale = Math.min(availableWidth / lngRange, availableHeight / latRange);
+
+        const projectedRouteWidth = lngRange * scale;
+        const projectedRouteHeight = latRange * scale;
+        const originX = (canvasWidth - projectedRouteWidth) / 2;
+        const originY = (canvasHeight - projectedRouteHeight) / 2;
+
+        projectionInfo = {
+          minLat: bounds.minLat,
+          maxLat: bounds.maxLat,
+          minLng: bounds.minLng,
+          maxLng: bounds.maxLng,
+          latRange,
+          lngRange,
+          scale,
+          originX,
+          originY,
+          canvasWidth,
+          canvasHeight
+        };
+
+        drawRulerOverlay();
+
+        return segments
+          .map(function (segment) {
+            return segment.map(function (coordinate) {
+              return {
+                x: originX + (coordinate.lng - bounds.minLng) * scale,
+                y: originY + (bounds.maxLat - coordinate.lat) * scale
+              };
+            });
+          })
+          .filter(function (segment) {
+            return segment.length >= MIN_POINTS_TO_DRAW;
+          });
+      }
+
+      function getCoordinateBounds(segments) {
+        let minLat = Infinity;
+        let maxLat = -Infinity;
+        let minLng = Infinity;
+        let maxLng = -Infinity;
+
+        for (const segment of segments) {
+          for (const point of segment) {
+            minLat = Math.min(minLat, point.lat);
+            maxLat = Math.max(maxLat, point.lat);
+            minLng = Math.min(minLng, point.lng);
+            maxLng = Math.max(maxLng, point.lng);
+          }
+        }
+
+        return { minLat, maxLat, minLng, maxLng };
+      }
+
+      function drawGuideRoute(segments) {
+        const strokeWidth = getDynamicStrokeWidth("guide");
+
+        for (const segment of segments) {
+          const guideLine = createRouteLine(segment, {
+            stroke: COLORS.guide,
+            strokeWidth: strokeWidth,
+            routeRole: "guide"
+          });
+
+          canvas.add(guideLine);
+        }
+      }
+
+      function prepareProgressAnimation() {
+        const firstMetric = routeMetrics[0];
+        const firstPoint = firstMetric.points[0];
+
+        completedMetricIndex = -1;
+        completedProgressLines = [];
+        currentProgressMetricIndex = 0;
+        baseAnimationDurationMs = calculateAnimationDuration(totalRouteLength);
+        animationDistance = 0;
+        lastAnimationTimestamp = 0;
+
+        currentProgressLine = createProgressLine([firstPoint, firstPoint]);
+        canvas.add(currentProgressLine);
+
+        marker = new fabric.Circle({
+          left: firstPoint.x,
+          top: firstPoint.y,
+          radius: getResponsiveMarkerRadius(),
+          originX: "center",
+          originY: "center",
+          fill: COLORS.progress,
+          stroke: "rgba(255, 255, 255, 0.9)",
+          strokeWidth: 1,
+          selectable: false,
+          evented: false,
+          objectCaching: false,
+          shadow: new fabric.Shadow({
+            color: "rgba(0, 255, 204, 0.70)",
+            blur: 20,
+            offsetX: 0,
+            offsetY: 0
+          })
+        });
+
+        canvas.add(marker);
+        setControlsEnabled(true);
+        playPauseButton.textContent = "Pausar";
+        updateProgressUI(0);
+        canvas.requestRenderAll();
+      }
+
+      function createProgressLine(points, strokeWidth) {
+        return createRouteLine(points, {
+          stroke: COLORS.progress,
+          strokeWidth: strokeWidth || getDynamicStrokeWidth("progress"),
+          routeRole: "progress",
+          shadow: new fabric.Shadow({
+            color: "rgba(0, 255, 204, 0.30)",
+            blur: 8,
+            offsetX: 0,
+            offsetY: 0
+          })
+        });
+      }
+
+      function createRouteLine(points, options) {
+        return new RouteLine(points, Object.assign({
+          canvasWidth: canvas.getWidth(),
+          canvasHeight: canvas.getHeight(),
+          fill: "transparent",
+          strokeLineCap: "round",
+          strokeLineJoin: "round"
+        }, options || {}));
+      }
+
+      function startAnimation() {
+        if (animationFrameId !== null) {
+          return;
+        }
+
+        isAnimationPlaying = true;
+        lastAnimationTimestamp = performance.now();
+        playPauseButton.textContent = "Pausar";
+        animationFrameId = requestAnimationFrame(animateFrame);
+      }
+
+      function pauseAnimation() {
+        if (animationFrameId !== null) {
+          cancelAnimationFrame(animationFrameId);
+          animationFrameId = null;
+        }
+
+        isAnimationPlaying = false;
+        playPauseButton.textContent = animationDistance >= totalRouteLength ? "Finalizado" : "Continuar";
+      }
+
+      function stopAnimation() {
+        if (animationFrameId !== null) {
+          cancelAnimationFrame(animationFrameId);
+          animationFrameId = null;
+        }
+
+        isAnimationPlaying = false;
+        lastAnimationTimestamp = 0;
+
+        if (playPauseButton) {
+          playPauseButton.textContent = "Continuar";
+        }
+      }
+
+      function animateFrame(timestamp) {
+        if (!isAnimationPlaying) {
+          animationFrameId = null;
+          return;
+        }
+
+        const deltaMs = Math.max(0, timestamp - lastAnimationTimestamp);
+        lastAnimationTimestamp = timestamp;
+
+        if (!isUserScrubbing) {
+          const distancePerMillisecond = totalRouteLength / baseAnimationDurationMs;
+          animationDistance += distancePerMillisecond * speedMultiplier * deltaMs;
+          animationDistance = clamp(animationDistance, 0, totalRouteLength);
+          renderProgressAtDistance(animationDistance);
+        }
+
+        if (animationDistance >= totalRouteLength) {
+          pauseAnimation();
+          playPauseButton.textContent = "Finalizado";
+          return;
+        }
+
+        animationFrameId = requestAnimationFrame(animateFrame);
+      }
+
+      function renderProgressAtDistance(distance) {
+        const normalizedProgress = totalRouteLength > 0 ? distance / totalRouteLength : 0;
+        const sample = sampleRouteAtDistance(distance);
+
+        updateProgressLine(sample);
+        updateMarker(sample.point);
+        updateProgressUI(normalizedProgress);
+        canvas.renderAll();
+      }
+
+      function redrawProgressLayersAtDistance(distance) {
+        const normalizedProgress = totalRouteLength > 0 ? distance / totalRouteLength : 0;
+        const sample = sampleRouteAtDistance(distance);
+
+        removeProgressLayers();
+
+        for (let i = 0; i < sample.metricIndex; i += 1) {
+          const completedLine = createProgressLine(routeMetrics[i].points);
+          completedProgressLines.push(completedLine);
+          canvas.add(completedLine);
+        }
+
+        const metric = routeMetrics[sample.metricIndex];
+        currentProgressMetricIndex = sample.metricIndex;
+        completedMetricIndex = sample.metricIndex - 1;
+        currentProgressLine = createProgressLine([metric.points[0], metric.points[0]]);
+        canvas.add(currentProgressLine);
+
+        updateProgressLine(sample);
+        updateMarker(sample.point);
+        updateProgressUI(normalizedProgress);
+        canvas.renderAll();
+      }
+
+      function removeProgressLayers() {
+        for (const line of completedProgressLines) {
+          canvas.remove(line);
+        }
+
+        completedProgressLines = [];
+
+        if (currentProgressLine) {
+          canvas.remove(currentProgressLine);
+          currentProgressLine = null;
+        }
+
+        completedMetricIndex = -1;
+        currentProgressMetricIndex = -1;
+      }
+
+      function updateMarker(point) {
+        if (!marker) {
+          return;
+        }
+
+        marker.set({
+          left: point.x,
+          top: point.y
+        });
+
+        marker.bringToFront();
+      }
+
+      function updateProgressLine(sample) {
+        const metric = routeMetrics[sample.metricIndex];
+
+        if (sample.metricIndex < currentProgressMetricIndex) {
+          redrawProgressLayersAtDistance(animationDistance);
+          return;
+        }
+
+        if (sample.metricIndex !== currentProgressMetricIndex) {
+          while (completedMetricIndex < sample.metricIndex - 1) {
+            completedMetricIndex += 1;
+            const completedLine = createProgressLine(routeMetrics[completedMetricIndex].points);
+            completedProgressLines.push(completedLine);
+            canvas.add(completedLine);
+          }
+
+          if (currentProgressLine) {
+            canvas.remove(currentProgressLine);
+          }
+
+          currentProgressMetricIndex = sample.metricIndex;
+          currentProgressLine = createProgressLine([metric.points[0], metric.points[0]]);
+          canvas.add(currentProgressLine);
+        }
+
+        const partialPoints = buildPartialPointsForMetric(metric, sample);
+        updatePolylinePoints(currentProgressLine, partialPoints);
+      }
+
+      function updatePolylinePoints(routeLine, points) {
+        if (!routeLine) {
+          return;
+        }
+
+        // A linha guia cinza e a linha verde agora usam o mesmo renderer customizado.
+        // Ele desenha diretamente pelos pontos absolutos do canvas, sem pathOffset interno
+        // da fabric.Polyline. Assim, mudar espessura, zoom ou pontos parciais não desloca
+        // o centro do traçado: o progresso fica exatamente em cima da guia cinza.
+        if (typeof routeLine.setRoutePoints === "function") {
+          routeLine.setRoutePoints(points);
+        } else {
+          routeLine.set({ points: clonePointArray(points) });
+        }
+
+        routeLine.dirty = true;
+      }
+
+      function buildPartialPointsForMetric(metric, sample) {
+        const points = metric.points.slice(0, sample.lowerPointIndex + 1);
+        points.push(sample.point);
+
+        if (points.length < MIN_POINTS_TO_DRAW) {
+          points.push(sample.point);
+        }
+
+        return points;
+      }
+
+      function sampleRouteAtDistance(distance) {
+        if (distance <= 0) {
+          const metric = routeMetrics[0];
+          return {
+            metricIndex: 0,
+            lowerPointIndex: 0,
+            upperPointIndex: 0,
+            point: metric.points[0]
+          };
+        }
+
+        if (distance >= totalRouteLength) {
+          const metricIndex = routeMetrics.length - 1;
+          const metric = routeMetrics[metricIndex];
+          const lastPointIndex = metric.points.length - 1;
+
+          return {
+            metricIndex,
+            lowerPointIndex: lastPointIndex,
+            upperPointIndex: lastPointIndex,
+            point: metric.points[lastPointIndex]
+          };
+        }
+
+        const metricIndex = findMetricIndexByGlobalDistance(distance);
+        const metric = routeMetrics[metricIndex];
+        const localDistance = distance - metric.globalStart;
+        const upperPointIndex = findUpperPointIndex(metric.cumulativeLengths, localDistance);
+        const lowerPointIndex = Math.max(0, upperPointIndex - 1);
+
+        const startPoint = metric.points[lowerPointIndex];
+        const endPoint = metric.points[upperPointIndex];
+        const startDistance = metric.cumulativeLengths[lowerPointIndex];
+        const endDistance = metric.cumulativeLengths[upperPointIndex];
+        const segmentLength = Math.max(endDistance - startDistance, Number.EPSILON);
+        const t = clamp((localDistance - startDistance) / segmentLength, 0, 1);
+
+        return {
+          metricIndex,
+          lowerPointIndex,
+          upperPointIndex,
+          point: {
+            x: lerp(startPoint.x, endPoint.x, t),
+            y: lerp(startPoint.y, endPoint.y, t)
+          }
+        };
+      }
+
+      function findMetricIndexByGlobalDistance(distance) {
+        let low = 0;
+        let high = routeMetrics.length - 1;
+
+        while (low <= high) {
+          const middle = Math.floor((low + high) / 2);
+          const metric = routeMetrics[middle];
+
+          if (distance < metric.globalStart) {
+            high = middle - 1;
+          } else if (distance > metric.globalEnd) {
+            low = middle + 1;
+          } else {
+            return middle;
+          }
+        }
+
+        return clamp(low, 0, routeMetrics.length - 1);
+      }
+
+      function findUpperPointIndex(cumulativeLengths, localDistance) {
+        let low = 1;
+        let high = cumulativeLengths.length - 1;
+
+        while (low <= high) {
+          const middle = Math.floor((low + high) / 2);
+
+          if (cumulativeLengths[middle] < localDistance) {
+            low = middle + 1;
+          } else {
+            high = middle - 1;
+          }
+        }
+
+        return clamp(low, 1, cumulativeLengths.length - 1);
+      }
+
+      function buildRouteMetrics(segments) {
+        const metrics = [];
+        let globalStart = 0;
+
+        for (const segment of segments) {
+          const cumulativeLengths = [0];
+          let length = 0;
+
+          for (let i = 1; i < segment.length; i += 1) {
+            const previous = segment[i - 1];
+            const current = segment[i];
+            length += distanceBetween(previous, current);
+            cumulativeLengths.push(length);
+          }
+
+          if (length <= 0) {
+            continue;
+          }
+
+          metrics.push({
+            points: segment,
+            cumulativeLengths,
+            length,
+            globalStart,
+            globalEnd: globalStart + length
+          });
+
+          globalStart += length;
+        }
+
+        return metrics;
+      }
+
+      function clearCanvas() {
+        canvas.clear();
+        canvas.backgroundColor = COLORS.canvasBackground;
+        marker = null;
+        currentProgressLine = null;
+        currentProgressMetricIndex = -1;
+        completedMetricIndex = -1;
+        completedProgressLines = [];
+        animationDistance = 0;
+        updateProgressUI(0);
+        drawRulerOverlay();
+      }
+
+      function drawEmptyState(message) {
+        const label = new fabric.Textbox(
+          message || "Carregue um arquivo .plt para visualizar o percurso animado. Depois, use a roda do mouse para dar zoom e arraste o canvas para mover a visão.",
+          {
+            left: canvas.getWidth() / 2,
+            top: canvas.getHeight() / 2,
+            width: Math.min(520, canvas.getWidth() * 0.78),
+            originX: "center",
+            originY: "center",
+            textAlign: "center",
+            fontFamily: "Inter, system-ui, sans-serif",
+            fontSize: 16,
+            lineHeight: 1.35,
+            fill: COLORS.text,
+            selectable: false,
+            evented: false
+          }
+        );
+
+        canvas.add(label);
+        canvas.requestRenderAll();
+      }
+
+      function applyDynamicLineThickness(shouldRender) {
+        const guideStrokeWidth = getDynamicStrokeWidth("guide");
+        const progressStrokeWidth = getDynamicStrokeWidth("progress");
+
+        for (const object of canvas.getObjects()) {
+          if (object.routeRole === "guide") {
+            object.set("strokeWidth", guideStrokeWidth);
+            object.dirty = true;
+          }
+
+          if (object.routeRole === "progress") {
+            object.set("strokeWidth", progressStrokeWidth);
+            object.dirty = true;
+          }
+        }
+
+        if (shouldRender) {
+          canvas.requestRenderAll();
+        }
+      }
+
+      function getDynamicStrokeWidth(role) {
+        const zoom = Math.max(canvas.getZoom(), 0.001);
+        const baseScreenWidth = role === "progress"
+          ? getResponsiveScreenStrokeWidth(1.2, 2.4)
+          : getResponsiveScreenStrokeWidth(0.8, 1.8);
+
+        const minScreenWidth = role === "progress" ? 0.9 : 0.55;
+        const maxScreenWidth = role === "progress" ? 4.0 : 3.0;
+        const screenWidth = clamp(baseScreenWidth / Math.pow(zoom, 0.55), minScreenWidth, maxScreenWidth);
+
+        return screenWidth / zoom;
+      }
+
+      function getResponsiveScreenStrokeWidth(min, max) {
+        const shortestSide = Math.min(canvas.getWidth(), canvas.getHeight());
+        return clamp(shortestSide * 0.0026, min, max);
+      }
+
+      function clonePointArray(points) {
+        if (!Array.isArray(points)) {
+          return [];
+        }
+
+        return points.map(function (point) {
+          return {
+            x: Number(point.x) || 0,
+            y: Number(point.y) || 0
+          };
+        });
+      }
+
+
+      function resizeRulerOverlayToCanvas() {
+        if (!rulerOverlayCanvas || !canvas) {
+          return;
+        }
+
+        const width = Math.max(1, canvas.getWidth());
+        const height = Math.max(1, canvas.getHeight());
+        const dpr = window.devicePixelRatio || 1;
+
+        rulerOverlayCanvas.style.width = `${width}px`;
+        rulerOverlayCanvas.style.height = `${height}px`;
+        rulerOverlayCanvas.width = Math.round(width * dpr);
+        rulerOverlayCanvas.height = Math.round(height * dpr);
+      }
+
+      function drawRulerOverlay() {
+        if (!rulerOverlayCanvas || !canvas) {
+          return;
+        }
+
+        const width = canvas.getWidth();
+        const height = canvas.getHeight();
+
+        if (width <= 0 || height <= 0) {
+          return;
+        }
+
+        const dpr = window.devicePixelRatio || 1;
+        const ctx = rulerOverlayCanvas.getContext("2d");
+
+        if (!ctx) {
+          return;
+        }
+
+        if (rulerOverlayCanvas.width !== Math.round(width * dpr) || rulerOverlayCanvas.height !== Math.round(height * dpr)) {
+          resizeRulerOverlayToCanvas();
+        }
+
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+
+        const xAxis = buildRulerAxis("x", width, height);
+        const yAxis = buildRulerAxis("y", width, height);
+
+        drawGridLines(ctx, width, height, xAxis, yAxis);
+        drawRulerBackground(ctx, width, height);
+        drawRulerTicks(ctx, width, height, xAxis, yAxis);
+      }
+
+      function drawGridLines(ctx, width, height, xAxis, yAxis) {
+        ctx.save();
+        ctx.lineWidth = 1;
+
+        ctx.strokeStyle = COLORS.gridMinor;
+        drawAxisGridLines(ctx, xAxis.minorTicks, "x", width, height);
+        drawAxisGridLines(ctx, yAxis.minorTicks, "y", width, height);
+
+        ctx.strokeStyle = COLORS.gridMajor;
+        drawAxisGridLines(ctx, xAxis.majorTicks, "x", width, height);
+        drawAxisGridLines(ctx, yAxis.majorTicks, "y", width, height);
+
+        ctx.restore();
+      }
+
+      function drawAxisGridLines(ctx, ticks, axis, width, height) {
+        for (const tick of ticks) {
+          if (axis === "x") {
+            if (tick.screen < 0 || tick.screen > width) {
+              continue;
+            }
+
+            drawCrispLine(ctx, tick.screen, 0, tick.screen, height);
+          } else {
+            if (tick.screen < 0 || tick.screen > height) {
+              continue;
+            }
+
+            drawCrispLine(ctx, 0, tick.screen, width, tick.screen);
+          }
+        }
+      }
+
+      function drawRulerBackground(ctx, width, height) {
+        ctx.save();
+        ctx.fillStyle = COLORS.rulerBackground;
+        ctx.fillRect(0, 0, width, RULER_TOP_SIZE);
+        ctx.fillRect(0, 0, RULER_LEFT_SIZE, height);
+
+        ctx.strokeStyle = COLORS.rulerBorder;
+        ctx.lineWidth = 1;
+        drawCrispLine(ctx, 0, RULER_TOP_SIZE, width, RULER_TOP_SIZE);
+        drawCrispLine(ctx, RULER_LEFT_SIZE, 0, RULER_LEFT_SIZE, height);
+
+        ctx.fillStyle = "rgba(0, 255, 204, 0.08)";
+        ctx.fillRect(0, 0, RULER_LEFT_SIZE, RULER_TOP_SIZE);
+
+        ctx.fillStyle = COLORS.rulerText;
+        ctx.font = "700 10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(getXAxisLabel(), RULER_LEFT_SIZE / 2, RULER_TOP_SIZE / 2 - 5);
+        ctx.fillText(getYAxisLabel(), RULER_LEFT_SIZE / 2, RULER_TOP_SIZE / 2 + 7);
+        ctx.restore();
+      }
+
+      function drawRulerTicks(ctx, width, height, xAxis, yAxis) {
+        ctx.save();
+        ctx.font = "700 10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+        ctx.fillStyle = COLORS.rulerText;
+        ctx.strokeStyle = COLORS.rulerTick;
+        ctx.lineWidth = 1;
+        ctx.textBaseline = "top";
+
+        drawHorizontalRulerTicks(ctx, width, xAxis);
+        drawVerticalRulerTicks(ctx, height, yAxis);
+        ctx.restore();
+      }
+
+      function drawHorizontalRulerTicks(ctx, width, xAxis) {
+        for (const tick of xAxis.minorTicks) {
+          if (tick.screen < RULER_LEFT_SIZE || tick.screen > width) {
+            continue;
+          }
+
+          drawCrispLine(ctx, tick.screen, RULER_TOP_SIZE - 7, tick.screen, RULER_TOP_SIZE);
+        }
+
+        for (const tick of xAxis.majorTicks) {
+          if (tick.screen < RULER_LEFT_SIZE || tick.screen > width) {
+            continue;
+          }
+
+          drawCrispLine(ctx, tick.screen, RULER_TOP_SIZE - 14, tick.screen, RULER_TOP_SIZE);
+          ctx.textAlign = "center";
+          ctx.fillText(formatRulerValue(tick.value, xAxis.majorStep), tick.screen, 5);
+        }
+      }
+
+      function drawVerticalRulerTicks(ctx, height, yAxis) {
+        for (const tick of yAxis.minorTicks) {
+          if (tick.screen < RULER_TOP_SIZE || tick.screen > height) {
+            continue;
+          }
+
+          drawCrispLine(ctx, RULER_LEFT_SIZE - 7, tick.screen, RULER_LEFT_SIZE, tick.screen);
+        }
+
+        for (const tick of yAxis.majorTicks) {
+          if (tick.screen < RULER_TOP_SIZE || tick.screen > height) {
+            continue;
+          }
+
+          drawCrispLine(ctx, RULER_LEFT_SIZE - 14, tick.screen, RULER_LEFT_SIZE, tick.screen);
+          ctx.save();
+          ctx.translate(7, tick.screen);
+          ctx.rotate(-Math.PI / 2);
+          ctx.textAlign = "center";
+          ctx.textBaseline = "top";
+          ctx.fillText(formatRulerValue(tick.value, yAxis.majorStep), 0, 0);
+          ctx.restore();
+        }
+      }
+
+      function buildRulerAxis(axis, width, height) {
+        const visibleRange = getVisibleDisplayRange(axis, width, height);
+        const unitsPerScreenPixel = getDisplayUnitsPerScreenPixel(axis);
+        const majorStep = getNiceStep(unitsPerScreenPixel * RULER_TARGET_TICK_SPACING);
+        const minorStep = majorStep / RULER_MINOR_DIVISIONS;
+
+        return {
+          majorStep,
+          minorStep,
+          unitSuffix: getAxisUnitSuffix(),
+          majorTicks: buildTicksForRange(visibleRange.min, visibleRange.max, majorStep, function (value) {
+            return axis === "x" ? getScreenXFromDisplayX(value) : getScreenYFromDisplayY(value);
+          }),
+          minorTicks: buildTicksForRange(visibleRange.min, visibleRange.max, minorStep, function (value) {
+            return axis === "x" ? getScreenXFromDisplayX(value) : getScreenYFromDisplayY(value);
+          })
+        };
+      }
+
+      function getVisibleDisplayRange(axis, width, height) {
+        const sourceRange = getVisibleSourceRange(axis, width, height);
+
+        return {
+          min: sourceToDisplayUnits(sourceRange.min),
+          max: sourceToDisplayUnits(sourceRange.max)
+        };
+      }
+
+      function getDisplayUnitsPerScreenPixel(axis) {
+        return sourceToDisplayUnits(getSourceUnitsPerScreenPixel(axis));
+      }
+
+      function getDisplayXFromScreenX(screenX) {
+        return sourceToDisplayUnits(getSourceXFromScreenX(screenX));
+      }
+
+      function getDisplayYFromScreenY(screenY) {
+        return sourceToDisplayUnits(getSourceYFromScreenY(screenY));
+      }
+
+      function getScreenXFromDisplayX(displayX) {
+        return getScreenXFromSourceX(displayToSourceUnits(displayX));
+      }
+
+      function getScreenYFromDisplayY(displayY) {
+        return getScreenYFromSourceY(displayToSourceUnits(displayY));
+      }
+
+      function sourceToDisplayUnits(sourceValue) {
+        return sourceValue / getSelectedUnitSourceFactor();
+      }
+
+      function displayToSourceUnits(displayValue) {
+        return displayValue * getSelectedUnitSourceFactor();
+      }
+
+      function getSelectedUnitSourceFactor() {
+        const unit = AXIS_UNITS[selectedAxisUnit] || AXIS_UNITS.mm;
+        return unit.sourceUnitsPerUnit;
+      }
+
+      function getAxisUnitSuffix() {
+        const unit = AXIS_UNITS[selectedAxisUnit] || AXIS_UNITS.mm;
+        return unit.label;
+      }
+
+      function getVisibleSourceRange(axis, width, height) {
+        if (axis === "x") {
+          const a = getSourceXFromScreenX(0);
+          const b = getSourceXFromScreenX(width);
+
+          return {
+            min: Math.min(a, b),
+            max: Math.max(a, b)
+          };
+        }
+
+        const a = getSourceYFromScreenY(0);
+        const b = getSourceYFromScreenY(height);
+
+        return {
+          min: Math.min(a, b),
+          max: Math.max(a, b)
+        };
+      }
+
+      function getSourceUnitsPerScreenPixel(axis) {
+        const zoom = Math.max(canvas.getZoom(), 0.001);
+        const projectionScale = projectionInfo ? Math.max(projectionInfo.scale, Number.EPSILON) : 1;
+
+        return axis === "x" || axis === "y"
+          ? 1 / (zoom * projectionScale)
+          : 1 / zoom;
+      }
+
+      function buildTicksForRange(minValue, maxValue, step, screenConverter) {
+        const ticks = [];
+        const safeStep = Math.max(Math.abs(step), Number.EPSILON);
+        const startIndex = Math.floor(minValue / safeStep) - 1;
+        const endIndex = Math.ceil(maxValue / safeStep) + 1;
+        const maxTicks = 1200;
+
+        for (let index = startIndex; index <= endIndex && ticks.length < maxTicks; index += 1) {
+          const value = normalizeFloatingPoint(index * safeStep);
+          const screen = screenConverter(value);
+
+          if (Number.isFinite(screen)) {
+            ticks.push({ value, screen });
+          }
+        }
+
+        return ticks;
+      }
+
+      function getSourceXFromScreenX(screenX) {
+        const transform = canvas.viewportTransform || [1, 0, 0, 1, 0, 0];
+        const zoom = Math.max(canvas.getZoom(), 0.001);
+        const worldX = (screenX - transform[4]) / zoom;
+
+        if (!projectionInfo) {
+          return worldX;
+        }
+
+        // A régua usa coordenadas locais do arquivo, não as coordenadas absolutas do .plt.
+        // Portanto, o canto superior esquerdo do arquivo sempre representa X = 0.
+        return (worldX - projectionInfo.originX) / projectionInfo.scale;
+      }
+
+      function getSourceYFromScreenY(screenY) {
+        const transform = canvas.viewportTransform || [1, 0, 0, 1, 0, 0];
+        const zoom = Math.max(canvas.getZoom(), 0.001);
+        const worldY = (screenY - transform[5]) / zoom;
+
+        if (!projectionInfo) {
+          return worldY;
+        }
+
+        // A régua usa coordenadas locais do arquivo, não as coordenadas absolutas do .plt.
+        // Portanto, o canto superior esquerdo do arquivo sempre representa Y = 0,
+        // e o eixo Y cresce para baixo, como em um canvas/plotter.
+        return (worldY - projectionInfo.originY) / projectionInfo.scale;
+      }
+
+      function getScreenXFromSourceX(sourceX) {
+        const transform = canvas.viewportTransform || [1, 0, 0, 1, 0, 0];
+        const zoom = Math.max(canvas.getZoom(), 0.001);
+        const worldX = projectionInfo
+          ? projectionInfo.originX + sourceX * projectionInfo.scale
+          : sourceX;
+
+        return worldX * zoom + transform[4];
+      }
+
+      function getScreenYFromSourceY(sourceY) {
+        const transform = canvas.viewportTransform || [1, 0, 0, 1, 0, 0];
+        const zoom = Math.max(canvas.getZoom(), 0.001);
+        const worldY = projectionInfo
+          ? projectionInfo.originY + sourceY * projectionInfo.scale
+          : sourceY;
+
+        return worldY * zoom + transform[5];
+      }
+
+      function getXAxisLabel() {
+        return `X ${getAxisUnitSuffix()}`;
+      }
+
+      function getYAxisLabel() {
+        return `Y ${getAxisUnitSuffix()}`;
+      }
+
+      function getNiceStep(rawStep) {
+        const safeRawStep = Math.max(Math.abs(rawStep), Number.EPSILON);
+        const exponent = Math.floor(Math.log10(safeRawStep));
+        const power = Math.pow(10, exponent);
+        const fraction = safeRawStep / power;
+        let niceFraction = 10;
+
+        if (fraction <= 1) {
+          niceFraction = 1;
+        } else if (fraction <= 2) {
+          niceFraction = 2;
+        } else if (fraction <= 5) {
+          niceFraction = 5;
+        }
+
+        return niceFraction * power;
+      }
+
+      function formatRulerValue(value, step) {
+        if (!Number.isFinite(value)) {
+          return "0";
+        }
+
+        const safeStep = Math.max(Math.abs(step), Number.EPSILON);
+        const decimals = Math.min(Math.max(0, Math.ceil(-Math.log10(safeStep)) + 1), 4);
+        const normalized = Math.abs(value) < safeStep / 1000000 ? 0 : value;
+
+        return normalized.toFixed(decimals).replace(/\.0+$/, "").replace(/(\.\d*?)0+$/, "$1");
+      }
+
+      function drawCrispLine(ctx, x1, y1, x2, y2) {
+        ctx.beginPath();
+        ctx.moveTo(Math.round(x1) + 0.5, Math.round(y1) + 0.5);
+        ctx.lineTo(Math.round(x2) + 0.5, Math.round(y2) + 0.5);
+        ctx.stroke();
+      }
+
+      function roundRect(ctx, x, y, width, height, radius) {
+        const safeRadius = Math.min(radius, width / 2, height / 2);
+
+        ctx.beginPath();
+        ctx.moveTo(x + safeRadius, y);
+        ctx.lineTo(x + width - safeRadius, y);
+        ctx.quadraticCurveTo(x + width, y, x + width, y + safeRadius);
+        ctx.lineTo(x + width, y + height - safeRadius);
+        ctx.quadraticCurveTo(x + width, y + height, x + width - safeRadius, y + height);
+        ctx.lineTo(x + safeRadius, y + height);
+        ctx.quadraticCurveTo(x, y + height, x, y + height - safeRadius);
+        ctx.lineTo(x, y + safeRadius);
+        ctx.quadraticCurveTo(x, y, x + safeRadius, y);
+      }
+
+      function normalizeFloatingPoint(value) {
+        return Number.parseFloat(Number(value).toPrecision(14));
+      }
+
+      function setStatus(message, isError) {
+        statusEl.textContent = message;
+        statusEl.style.color = isError ? "#ff7b7b" : "#a9a9a9";
+      }
+
+      function countPoints(segments) {
+        return segments.reduce(function (total, segment) {
+          return total + segment.length;
+        }, 0);
+      }
+
+      function distanceBetween(a, b) {
+        return Math.hypot(b.x - a.x, b.y - a.y);
+      }
+
+      function lerp(a, b, t) {
+        return a + (b - a) * t;
+      }
+
+      function clamp(value, min, max) {
+        return Math.min(Math.max(value, min), max);
+      }
+
+      function calculateAnimationDuration(totalLength) {
+        // Duração adaptativa: trajetos curtos não passam rápido demais; trajetos densos não ficam lentos demais.
+        return clamp(Math.sqrt(totalLength) * 100, 7000, 18000);
+      }
+
+      function getResponsiveStrokeWidth(min, max) {
+        const shortestSide = Math.min(canvas.getWidth(), canvas.getHeight());
+        return clamp(shortestSide * 0.0026, min, max);
+      }
+
+      function getResponsiveMarkerRadius() {
+        const shortestSide = Math.min(canvas.getWidth(), canvas.getHeight());
+        return clamp(shortestSide * 0.010, 5, 9);
+      }
+
+      function debounce(callback, delayMs) {
+        let timeoutId = null;
+
+        return function () {
+          clearTimeout(timeoutId);
+          timeoutId = setTimeout(callback, delayMs);
+        };
+      }
+    })();
+  </script>
+</body>
+</html>
